@@ -1,0 +1,75 @@
+Rate My Azeroth 0.5.5 (26.12.2026)
+- Todeserkennung doppelt gesichert, falls das Spiel den Tod nicht meldet
+- Nachfrage steht jetzt tiefer, damit "Geist freilassen" sie nicht verdeckt
+- /rma debug merkt sich den letzten Tod mit Uhrzeit, auch nach /reload
+
+Rate My Azeroth 0.5.4 (26.12.2026)
+- Behoben: Nachfrage nach dem Tod blieb nach längeren Kämpfen oder ohne Ziel aus
+- Neu: Nachfrage kennt Stammgäste (2., 3., 5., 10. Besuch ...)
+- Neu: /rma tod (englisch /rma death) zeigt die Nachfrage zum Ausprobieren
+- Alle 44 mitgelieferten NPCs haben jetzt eigene Antworten
+- Bildkarte: mehr Abstand über dem Spruch
+- /rma debug zeigt, warum nach dem letzten Tod (nicht) gefragt wurde
+
+Rate My Azeroth 0.5.3 (26.12.2026)
+- Screenshot-Knopf blendet Leisten, Chat und Minikarte kurz aus
+- Zufällige Textbausteine passen jetzt zur Sternezahl und zur Fraktion
+- 16 neue Textbausteine
+- Bildkarte: eigener Spruch für Gegner, freundliche NPCs und Gebiete
+- Behoben: Gegner aus der Top-Liste bekamen Textbausteine für freundliche NPCs
+
+Rate My Azeroth 0.5.2 (26.12.2026)
+- Bildkarte: Modell ist kleiner und ganz zu sehen, mit Mausrad zoomen und durch Ziehen drehen
+- Freundliche NPCs antworten mit passenden Sprüchen (keine Höhlen mehr)
+- Neu: Fehler melden über GitHub (Optionen oder /rma bug)
+- Lizenz GPL-3.0 liegt bei
+
+Rate My Azeroth 0.5.1 (26.12.2026)
+- Behoben: Admin wurde nicht erkannt, weil Forever die Region anders meldet
+- /rma debug zeigt jetzt Region und Admin-Status
+
+Rate My Azeroth 0.5.0 (26.12.2026)
+- Neu: 24 bekannte NPCs antworten mit eigenen Sprüchen
+- Neu: Bildkarte mit 3D-Modell und Screenshot-Knopf, Name auf Wunsch verborgen
+- Neu: Rezensionen melden (Link zu einem Formular, ohne Konto)
+- Neu: Admin kann Rezensionen entfernen und Verfasser sperren, mit Rückgängig
+- Neu: Sperrliste, die mit Updates mitkommt
+- Wortfilter ersetzt jetzt mit Murloc-Geräuschen statt Sonderzeichen
+- "Mehr ..." unter jeder Rezension: Bildkarte, Melden, Ausblenden
+
+Rate My Azeroth 0.4.0 (26.12.2026)
+- Austausch neu gebaut (nicht mit 0.3.0 kompatibel)
+- Behoben: fremde Rezensionen konnten durch andere Spieler ersetzt werden
+- Behoben: gelöschte Rezensionen konnten wieder auftauchen
+- Behoben: alte Daumen konnten neuere überschreiben
+- Behoben: ältere Rezensionen konnten bei 60 pro Ziel neuere verdrängen
+- Behoben: keine Anmeldung, wenn man schon im Kanal war (z. B. nach /reload)
+- Behoben: Nachrichten galten als verschickt, obwohl sie es nicht waren
+- Behoben: geteilte Nachrichten konnten sich gegenseitig verdrängen
+- Viel weniger Datenverkehr, passt sich an die Zahl der Nutzer an
+- Datenbank wird auch während des Spielens begrenzt
+- Spaß-Rezensionen sind gekennzeichnet und zählen nicht zum Spieler-Durchschnitt
+- Nachfrage nach dem Tod nur noch nach Kämpfen, nicht nach Stürzen
+- Neu: /rma debug zeigt, ob der Austausch funktioniert
+
+Rate My Azeroth 0.3.0 (26.12.2026)
+- Neu: Daumen hoch und runter für Rezensionen, mit Anzahl
+- Neu: Seite "Top" mit den besten Rezensionen pro Gebiet und für ganz Azeroth
+- Neu: Austausch von Rezensionen und Daumen mit anderen Spielern (abschaltbar)
+- Neu: Spieler ausblenden; Rezensionen ab 5 Daumen runter im Saldo verschwinden
+- Rezensionen sind jetzt nach Daumen sortiert und mit dem Mausrad blätterbar
+- "Meine" zeigt, wie viele Daumen hoch du bekommen hast
+
+Rate My Azeroth 0.2.0 (26.12.2026)
+- Neu: eigener Text (bis 160 Zeichen) als Alternative zu den Textbausteinen
+- Neu: Wortfilter, unangemessene Wörter werden durch X$&!#% ersetzt
+- Live-Vorschau zeigt den Text so, wie er veröffentlicht wird
+- Fenster etwas höher, bisherige Rezensionen bleiben erhalten
+
+Rate My Azeroth 0.1.0 (25.12.2026)
+- NPCs, Gegner und Gebiete mit 1 bis 5 Sternen bewerten
+- Rezensionen aus Textbausteinen, dazu Antwort vom "Inhaber"
+- 46 mitgelieferte Spaß-Rezensionen zu 44 NPCs
+- Sterne im Tooltip, Bewerten-Knopf am Ziel, Nachfrage nach dem Tod
+- Ortskundigen-Stufen, eigene Rezension in den Chat übernehmen
+- Deutsch und Englisch

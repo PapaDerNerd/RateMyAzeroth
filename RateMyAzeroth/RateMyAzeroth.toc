@@ -1,0 +1,23 @@
+## Interface: 16001
+## Title: Rate My |cffffd100Azeroth|r
+## Title-deDE: Rate My |cffffd100Azeroth|r
+## Notes: Star reviews for NPCs, enemies and zones. "Hogger: 1 star, unfriendly welcome."
+## Notes-deDE: Sterne-Rezensionen für NPCs, Gegner und Gebiete. „Hogger: 1 Stern, unfreundlicher Empfang.“
+## Author: PapaDerNerd
+## Version: 0.5.5
+## X-License: GPL-3.0
+## X-Website: https://github.com/PapaDerNerd/RateMyAzeroth
+## SavedVariables: RateMyAzerothDB
+## IconTexture: Interface\AddOns\RateMyAzeroth\Media\icon
+## AddonCompartmentFunc: RateMyAzeroth_OnAddonCompartmentClick
+
+Core.lua
+Phrases.lua
+Filter.lua
+Reviews.lua
+Replies.lua
+Moderation.lua
+Sync.lua
+UI.lua
+Dialogs.lua
+Events.lua
