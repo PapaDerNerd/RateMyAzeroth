@@ -125,6 +125,7 @@ f:SetScript("OnEvent", function(self, event, arg)
             ns.Print(L.SYNC_FIRST)
         end
         ns.SyncStart()
+        ns.NewsStart()
         -- Wer schon als Geist einloggt, wird nicht gefragt
         wasDead = ns.Safe(UnitIsDeadOrGhost("player")) or false
         C_Timer.NewTicker(0.5, Watch)

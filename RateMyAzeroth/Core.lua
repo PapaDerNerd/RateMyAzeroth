@@ -1,7 +1,7 @@
 -- Rate My Azeroth - Grundlagen: Sprache, Datenbank, Hilfsfunktionen
 local ADDON, ns = ...
 
-ns.VERSION = "0.5.6"
+ns.VERSION = "0.6.1"
 ns.MEDIA = "Interface\\AddOns\\RateMyAzeroth\\Media\\"
 
 local de = {
@@ -52,6 +52,13 @@ local de = {
     LEVELUP = "Neue Stufe: %s!",
     CHAT = "%s: %d von 5 Sternen. %s", NOT_NPC = "Spieler und Begleiter kann man nicht bewerten.",
     RESET = "Fensterpositionen zurückgesetzt.", ALT_NOTE = "Diese Rezension gehört deinem Charakter %s. Andere sehen die Änderung erst, wenn du wieder mit ihm spielst.",
+    DAILY = "Rezension des Tages", DAILY_CHAT = "Rezension des Tages: %s %s \"%s\" (von %s). Ansehen: /rma",
+    THUMB_ONE = "Deine Rezension über %s hat einen neuen Daumen hoch bekommen!", THUMB_MANY = "Deine Rezension über %s hat %d neue Daumen hoch bekommen!",
+    THUMB_ALL = "Deine Rezensionen haben %d neue Daumen hoch bekommen, die meisten für %s!",
+    OPT_NEWS = "Rezension des Tages und neue Daumen im Chat melden",
+    ST_OFF = "Austausch ist aus. Einschalten: Optionen", ST_WAIT = "Austausch: verbindet ...", ST_RETRY = "Der Kanal antwortet nicht. Neuer Versuch läuft ...", ST_NONE = "Austausch nicht möglich: Kanal gesperrt, keine Gilde oder Gruppe",
+    ST_ALONE = "Verbunden. Noch keine anderen Rezensenten entdeckt.", ST_QUIET = "Verbunden. Gerade ist kein anderer Rezensent aktiv.",
+    ST_ONE = "1 Rezensent aktiv", ST_MANY = "%d Rezensenten aktiv", ST_REV_ONE = "1 Rezension von Spielern", ST_REV = "%d Rezensionen von Spielern",
     NO_ZONE = "Dieses Gebiet kann hier nicht bestimmt werden.",
     LOADED = "geladen. Öffnen mit /rma", DEC = ",",
 }
@@ -103,6 +110,13 @@ local en = {
     LEVELUP = "New level: %s!",
     CHAT = "%s: %d out of 5 stars. %s", NOT_NPC = "Players and pets cannot be rated.",
     RESET = "Window positions reset.", ALT_NOTE = "This review belongs to your character %s. Others will see the change once you play that character again.",
+    DAILY = "Review of the day", DAILY_CHAT = "Review of the day: %s %s \"%s\" (by %s). Take a look: /rma",
+    THUMB_ONE = "Your review of %s got a new thumbs up!", THUMB_MANY = "Your review of %s got %d new thumbs up!",
+    THUMB_ALL = "Your reviews got %d new thumbs up, most of them for %s!",
+    OPT_NEWS = "Announce the review of the day and new thumbs in chat",
+    ST_OFF = "Exchange is off. Turn it on in the options", ST_WAIT = "Exchange: connecting ...", ST_RETRY = "The channel does not answer. Trying again ...", ST_NONE = "No exchange possible: channel blocked, no guild or group",
+    ST_ALONE = "Connected. No other reviewers found yet.", ST_QUIET = "Connected. No other reviewer is active right now.",
+    ST_ONE = "1 reviewer active", ST_MANY = "%d reviewers active", ST_REV_ONE = "1 player review", ST_REV = "%d player reviews",
     NO_ZONE = "This zone cannot be identified here.",
     LOADED = "loaded. Open with /rma", DEC = ".",
 }
@@ -188,7 +202,7 @@ function ns.InitDB()
         for rid in pairs(db.myvotes) do if not rid:find("#@", 1, true) then db.myvotes[rid] = nil end end
     end
     db.version = 2
-    for k, v in pairs({ sync = true, tooltip = true, button = true, death = true, bundled = true }) do
+    for k, v in pairs({ sync = true, tooltip = true, button = true, death = true, bundled = true, news = true }) do
         if db.options[k] == nil then db.options[k] = v end
     end
     ns.db = db

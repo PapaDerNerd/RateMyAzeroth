@@ -25,6 +25,8 @@ local drip, dripAt = {}, 0                     -- Hintergrund
 local partial, partials, active, lastSent, asked, flood, answers = {}, 0, {}, {}, {}, {}, {}
 local msgId, second, secondCount, hellos = 0, 0, 0, 0
 local fails, pausedUntil, cleanAt = 0, 0, 0
+local helloTries = 0
+local own = {} -- selbst verschickte Nachrichten, solange der eigene volle Name noch unbekannt ist
 local owned = { R = {}, V = {}, D = {} } -- wie viel von welchem Absender gespeichert ist
 
 local function Own(kind, sender, d) owned[kind][sender] = (owned[kind][sender] or 0) + d end
@@ -176,6 +178,7 @@ local function SendRaw(msg, logged, route)
     if logged and S.logged and C_ChatInfo.SendAddonMessageLogged and route[1] == "CHANNEL" and not S.loggedEcho then
         S.loggedAt = S.loggedAt or GetTime()
     end
+    if not S.me then own[msg] = true end
     return Safe((f(PREFIX, msg, route[1], route[2])))
 end
 
@@ -190,6 +193,11 @@ local function Pump()
     if not On() or not S.helloAt then return end
     if GetTime() >= cleanAt then cleanAt = GetTime() + 120; CleanUp(GetTime()) end
     if GetTime() < pausedUntil then return end
+    -- Kam die eigene Anmeldung nicht zurück? Dann nochmal, erst nach 15, später nach höchstens 120 Sekunden
+    if S.nonce and lastSent.H and not inQueue.H and not inflight and GetTime() - lastSent.H > math.min(120, 15 * 2 ^ helloTries) then
+        helloTries = helloTries + 1
+        Push("H", true)
+    end
     -- Kommt nur bei der protokollierten Variante kein Echo zurück, auf die normale umstellen
     if S.loggedAt and not S.loggedEcho and S.echo and S.logged and GetTime() - S.loggedAt > 15 then
         S.logged = false
@@ -304,7 +312,20 @@ local function PushMods(match)
     table.sort(l, function(a, b) if a[3] ~= b[3] then return a[3] end return a[2] > b[2] end)
     for i = 1, math.min(10, #l) do Push("M" .. l[i][1]) end
 end
-function handle.H() C_Timer.After(2 + math.random() * 8, function() PushMods() end) end
+-- Bei wenigen Nutzern grüßen die Anwesenden zurück, sonst wüsste der Neue nichts von ihnen.
+-- Höchstens einmal pro Minute; kam die eigene Anmeldung eben erst, wird der Gruß nachgeholt.
+local GREET_MAX = 20
+local greeting
+function handle.H()
+    C_Timer.After(2 + math.random() * 8, function() PushMods() end)
+    if greeting or not S.newcomer or Active() >= GREET_MAX then return end
+    greeting = true
+    local rest = lastSent.H and lastSent.H + 60 - GetTime() or 0
+    C_Timer.After(math.max(2, rest) + math.random() * 8, function()
+        greeting = false
+        if S.me and not S.nonce then Push("H") end
+    end)
+end
 
 function handle.M(sender, id, v, s, t)
     if not ns.IsAdminName(sender) then return end
@@ -397,6 +418,7 @@ function handle.V(sender, key, ...)
             local l = ns.db.votes[rid] or {}
             local new = Pack(v, rev)
             if l[sender] and math.floor(l[sender] / 4) < rev or not l[sender] and not Full("V", sender) then
+                if ns.db.reviews[key] then ns.ThumbNews() end
                 if not l[sender] then S.votes = S.votes + 1; Own("V", sender, 1) end
                 l[sender] = new
                 ns.db.votes[rid] = l
@@ -469,8 +491,11 @@ local function Receive(event, prefix, msg, dist, sender)
     if S.nonce and msg:match("^H%^[^%^]*%^(%d+)$") == S.nonce then
         S.nonce = nil -- gilt nur einmal, sonst könnte sie jemand wiederholen
         S.me = sender
+        wipe(own)
         ns.db.full[ns.Char()] = sender
     end
+    -- Solange der volle Name unbekannt ist, darf das eigene Echo nicht als fremder Spieler zählen
+    if not S.me and own[msg] then return end
     if sender == S.me then
         if dist == "CHANNEL" then S.echo = true end
         if event == "CHAT_MSG_ADDON_LOGGED" then S.loggedEcho = true end
@@ -498,7 +523,8 @@ local function Receive(event, prefix, msg, dist, sender)
     local reserve = first == "D^" or (first == "M^" and ns.IsAdminName(sender))
     if secondCount > (reserve and 80 or 60) then return Drop() end
     S.got, S.lastGot, S.lastFrom = S.got + 1, now, sender
-    if not active[sender] then S.peers = S.peers + 1 end
+    S.newcomer = not active[sender]
+    if S.newcomer then S.peers = S.peers + 1 end
     active[sender] = now
     msg = Assemble(sender, msg)
     if not msg then return end
@@ -512,6 +538,8 @@ end
 local function Hello()
     S.nonce = tostring(math.random(100000000, 999999999))
     S.helloAt = GetTime()
+    S.me = S.me or ns.db.full[ns.Char()] -- vom letzten Mal bekannt, die Anmeldung bestätigt ihn
+    helloTries, lastSent.H = 0, nil
     dripAt = GetTime() + 25 + math.random() * 20
     Push("H", true)
 end
@@ -557,6 +585,18 @@ function ns.SyncStart()
     C_Timer.After(12 + math.random() * 12, Join)
 end
 
+-- Statuszeile im Fenster
+function ns.StatusLine()
+    local L, n = ns.L, Active()
+    if not On() then return "|cff888888" .. L.ST_OFF .. "|r" end
+    local reviews = S.others == 1 and L.ST_REV_ONE or S.others > 0 and L.ST_REV:format(S.others)
+    local tail = reviews and "  -  " .. reviews or ""
+    if n > 0 then return "|cff40d040" .. (n == 1 and L.ST_ONE or L.ST_MANY:format(n)) .. "|r" .. tail end
+    if S.blocked and #Routes() == 0 then return "|cffd08040" .. L.ST_NONE .. "|r" end
+    if not S.echo and not S.blocked then return "|cff888888" .. (S.helloAt and GetTime() - S.helloAt > 45 and L.ST_RETRY or L.ST_WAIT) .. "|r" .. tail end
+    return "|cffb0a890" .. (reviews and L.ST_QUIET or L.ST_ALONE) .. "|r" .. tail
+end
+
 function ns.SyncStatus()
     local L = ns.L
     if not On() then return L.SYNC_OFF end
@@ -576,7 +616,7 @@ function ns.SyncDebug()
         { "Austausch / Exchange", On() and "an / on" or "aus / off" },
         { "Kanal / Channel", CHANNEL .. S.shard .. "  (" .. tostring(ChannelId() or "-") .. ")" },
         { "Kanal gesperrt / blocked", S.blocked and "|cffff6060ja / yes|r" or "nein / no" },
-        { "Eigenes Echo / own echo", YN(S.echo) },
+        { "Eigenes Echo / own echo", YN(S.echo) .. (helloTries > 0 and "  (" .. helloTries + 1 .. "x)" or "") },
         { "Von anderen gehört / heard others", YN(S.got > 0) },
         { "Mein Name / my name", S.me or "?" },
         { "Region", ns.RegionDebug() },

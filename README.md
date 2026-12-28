@@ -24,6 +24,7 @@ Star reviews for NPCs, enemies and zones in World of Warcraft: Forever. The owne
 - Well-known NPCs reply in their own words
 - Thumbs up and down, Top page per zone, stars in the tooltip
 - Picture card with 3D model and screenshot button
+- Review of the day, and a message when your reviews get new thumbs up
 - Reviews travel directly between players, no central server
 - Players can never be rated
 - English and German
@@ -78,6 +79,7 @@ Sterne-Rezensionen für NPCs, Gegner und Gebiete in World of Warcraft: Forever. 
 - Bekannte NPCs antworten mit eigenen Sprüchen
 - Daumen hoch und runter, Top-Seite pro Gebiet, Sterne im Tooltip
 - Bildkarte mit 3D-Modell und Screenshot-Knopf
+- Rezension des Tages und Meldung bei neuen Daumen hoch
 - Rezensionen gehen direkt von Spieler zu Spieler, ohne zentralen Server
 - Spieler kann man nicht bewerten
 

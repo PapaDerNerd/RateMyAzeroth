@@ -2,6 +2,7 @@
 local _, ns = ...
 local L = ns.L
 local W, H, PAD = 440, 560, 18
+local FOOT = 20 -- Statuszeile unter den Seiten
 local GOLD = { 1, 0.82, 0 }
 local FLAT = { bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 }
 
@@ -192,7 +193,6 @@ local function BuildRead(p)
     p.avg = Text(p, "GameFontHighlight", W - 2 * PAD, "CENTER")
     p.avg:SetPoint("TOP", p.title, "BOTTOM", 0, -5)
     p.empty = Text(p, "GameFontDisable", W - 2 * PAD, "CENTER")
-    p.empty:SetPoint("TOP", 0, -120)
     CardPage(p, 6)
     p.scroll:SetPoint("TOP", 0, -46)
     p.write = Btn(p, 196, 28, L.WRITE, function() ns.OpenWrite(subject) end)
@@ -220,13 +220,30 @@ local function BuildRead(p)
         self.avg:SetText("")
         self.empty:SetText("")
         self.scroll:SetText("")
-        if not subject then self.empty:SetText(L.NO_TARGET) return end
+        self.empty:ClearAllPoints()
+        if not subject then
+            -- Startseite: Rezension des Tages
+            local e = ns.Daily()
+            self.empty:SetPoint("BOTTOM", 0, 56)
+            self.empty:SetText(L.NO_TARGET)
+            self.count, self.last = 0, 0
+            if not e then return end
+            self.title:SetText(L.DAILY)
+            LayoutCards(self, { e }, 34, H - 82 - PAD - 100, function(c)
+                local name = ns.SubjectName(e.key, e.r)
+                c.open = { key = e.key, name = name, z = e.r.z, ctx = ns.EntryCtx(e) }
+                FillCard(c, e, name, ns.EntryReply(e), L.BY:format(ns.EntryBy(e)) .. (e.bundled and " (" .. L.JOKE .. ")" or ""))
+            end)
+            return
+        end
+        self.empty:SetPoint("TOP", 0, -120)
         self.write.label:SetText(mine and L.EDIT or L.WRITE)
         local list = ns.List(subject.key)
         if #list == 0 then self.empty:SetText(L.NO_REVIEWS) return end
         local avg, n, joke = ns.Average(subject.key)
         self.avg:SetText(ns.Stars(avg, 18) .. "  " .. ns.AvgText(avg, n, joke))
         LayoutCards(self, list, 64, H - 82 - PAD - (mine and 64 or 34), function(c, e)
+            c.open = nil
             local day = e.t > 0 and (" |cff888888" .. date("%d.%m.%Y", e.t) .. "|r") or ""
             FillCard(c, e, ns.EntryBy(e) .. day, ns.EntryReply(e), e.bundled and L.JOKE or e.mine and ns.ReviewRemoved(e.key, e.uid, e.r.v) and L.REMOVED or nil)
         end)
@@ -483,10 +500,10 @@ end
 ---------------------------------------------------------------- Seite: Optionen
 local function BuildOptions(p)
     p.checks = {}
-    for i, o in ipairs({ { "tooltip", "OPT_TOOLTIP" }, { "button", "OPT_BUTTON" }, { "death", "OPT_DEATH" }, { "bundled", "OPT_NPC" }, { "sync", "OPT_SYNC" } }) do
+    for i, o in ipairs({ { "tooltip", "OPT_TOOLTIP" }, { "button", "OPT_BUTTON" }, { "death", "OPT_DEATH" }, { "bundled", "OPT_NPC" }, { "news", "OPT_NEWS" }, { "sync", "OPT_SYNC" } }) do
         local c = CreateFrame("CheckButton", nil, p, "UICheckButtonTemplate")
         c:SetSize(28, 28)
-        c:SetPoint("TOPLEFT", 0, -10 - (i - 1) * 38)
+        c:SetPoint("TOPLEFT", 0, -6 - (i - 1) * 34)
         local t = Text(p, "GameFontHighlight", W - 2 * PAD - 40)
         t:SetPoint("LEFT", c, "RIGHT", 8, 0)
         t:SetText(L[o[2]])
@@ -500,10 +517,10 @@ local function BuildOptions(p)
         p.checks[o[1]] = c
     end
     local h = Text(p, "GameFontDisable", W - 2 * PAD)
-    h:SetPoint("TOPLEFT", 0, -290)
+    h:SetPoint("TOPLEFT", 0, -296)
     h:SetText(L.HINT)
     p.info = Text(p, "GameFontHighlightSmall", W - 2 * PAD)
-    p.info:SetPoint("TOPLEFT", 0, -208)
+    p.info:SetPoint("TOPLEFT", 0, -218)
     p.unhide = Btn(p, W - 2 * PAD, 26, "", function()
         wipe(ns.db.blocked)
         ns.dirty = true
@@ -528,7 +545,7 @@ end
 ---------------------------------------------------------------- Hauptfenster
 local function Build()
     main = CreateFrame("Frame", "RateMyAzerothFrame", UIParent, "BackdropTemplate")
-    main:SetSize(W, H)
+    main:SetSize(W, H + FOOT)
     main:SetFrameStrata("HIGH")
     main:EnableMouse(true)
     Panel(main, 0.06, 0.05, 0.03, 0.97, 0.7, 0.55, 0.2)
@@ -546,6 +563,10 @@ local function Build()
     local close = CreateFrame("Button", nil, main, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", -4, -4)
     close:SetScript("OnClick", function() main:Hide() end)
+    main.status = Text(main, "GameFontHighlightSmall", W - 2 * PAD, "CENTER")
+    main.status:SetPoint("BOTTOM", 0, 12)
+    main.status:SetWordWrap(false)
+    C_Timer.NewTicker(5, function() if main:IsShown() then main.status:SetText(ns.StatusLine()) end end)
     local tw = (W - 2 * PAD - 24) / 4
     for i, t in ipairs({ { "read", L.REVIEW }, { "top", L.TOP }, { "mine", L.MINE }, { "options", L.OPTIONS } }) do
         local b = Btn(main, tw, 26, t[2], function()
@@ -558,7 +579,7 @@ local function Build()
     for name, builder in pairs({ read = BuildRead, write = BuildWrite, top = BuildTop, mine = BuildMine, options = BuildOptions }) do
         local p = CreateFrame("Frame", nil, main)
         p:SetPoint("TOPLEFT", PAD, -82)
-        p:SetPoint("BOTTOMRIGHT", -PAD, PAD)
+        p:SetPoint("BOTTOMRIGHT", -PAD, PAD + FOOT)
         p:Hide()
         builder(p)
         pages[name] = p
@@ -574,6 +595,7 @@ function ns.Show(name)
         b.label:SetTextColor(on and 1 or 0.6, on and 0.82 or 0.55, on and 0 or 0.45)
     end
     pages[name]:Update()
+    main.status:SetText(ns.StatusLine())
     main:Show()
     ns.UpdateTargetButton()
 end
@@ -622,7 +644,7 @@ end
 
 function ns.Toggle()
     if main and main:IsShown() then main:Hide() return end
-    ns.OpenRead(ns.SubjectFromUnit("target") or subject)
+    ns.OpenRead(ns.SubjectFromUnit("target")) -- ohne Ziel: Startseite mit der Rezension des Tages
 end
 
 ---------------------------------------------------------------- Bewerten-Knopf am Ziel

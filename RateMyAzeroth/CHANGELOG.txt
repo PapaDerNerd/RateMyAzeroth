@@ -1,3 +1,15 @@
+Rate My Azeroth 0.6.1 (28.12.2026)
+- Behoben: ging die Anmeldung im Kanal verloren, blieb der Austausch bei "verbindet ..." stehen
+- Behoben: wer später einloggte, sah Spieler nicht, die schon da waren und gerade nichts verschickten
+- Statuszeile sagt jetzt, wenn der Kanal nicht antwortet und ein neuer Versuch läuft
+
+Rate My Azeroth 0.6.0 (28.12.2026)
+- Neu: Rezension des Tages auf der Startseite (/rma ohne Ziel) und einmal am Tag im Chat
+- Neu: Meldung im Chat, wenn deine Rezensionen neue Daumen hoch bekommen
+- Neu: Statuszeile unten im Fenster zeigt aktive Rezensenten und Rezensionen von Spielern
+- Neu: Option, um die Meldungen im Chat abzuschalten
+- Geändert: /rma ohne Ziel öffnet immer die Startseite statt der letzten Rezension
+
 Rate My Azeroth 0.5.6 (28.12.2026)
 - Behoben: ab dem 13. Daumen beim selben Ziel kamen die übrigen nie bei anderen an
 - Behoben: eine alte Freigabe durch den Admin konnte eine neue Sperre per Update aufheben
