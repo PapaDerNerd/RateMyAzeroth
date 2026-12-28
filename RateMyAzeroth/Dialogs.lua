@@ -288,7 +288,7 @@ function ns.ToggleAdmin()
         adm.copy = Btn(adm, 420, 30, L.ADMIN_EXPORT, function()
             local out = {}
             for id, m in pairs(ns.db.mod) do
-                out[#out + 1] = ns.World() .. "~" .. id .. "~" .. m.v .. "~" .. m.s
+                out[#out + 1] = ns.World() .. "~" .. id .. "~" .. m.v .. "~" .. m.s .. "~" .. m.t
             end
             table.sort(out)
             adm:Hide()

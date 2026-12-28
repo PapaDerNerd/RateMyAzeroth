@@ -32,6 +32,10 @@ Star reviews for NPCs, enemies and zones in World of Warcraft: Forever. The owne
 
 ## Installation
 
+**Easiest way:** get it from [CurseForge](https://www.curseforge.com/wow/addons/rate-my-azeroth).
+
+By hand:
+
 1. Download the ZIP from [Releases](../../releases).
 2. Unpack it into `World of Warcraft/_forever_/Interface/AddOns`.
 3. Restart the game and type `/rma`.
@@ -77,6 +81,6 @@ Sterne-Rezensionen für NPCs, Gegner und Gebiete in World of Warcraft: Forever. 
 - Rezensionen gehen direkt von Spieler zu Spieler, ohne zentralen Server
 - Spieler kann man nicht bewerten
 
-**Installation:** ZIP bei den [Releases](../../releases) herunterladen, nach `World of Warcraft/_forever_/Interface/AddOns` entpacken, Spiel neu starten und `/rma` eingeben.
+**Installation:** Am einfachsten über [CurseForge](https://www.curseforge.com/wow/addons/rate-my-azeroth). Von Hand: ZIP bei den [Releases](../../releases) herunterladen, nach `World of Warcraft/_forever_/Interface/AddOns` entpacken, Spiel neu starten und `/rma` eingeben.
 
 **Fehler** meldest du als [Issue](../../issues) oder im Spiel mit `/rma bug`. **Beleidigungen und Spam** meldest du bitte im Spiel über *Mehr ...* und *Melden*, nicht hier, denn Issues sind öffentlich.

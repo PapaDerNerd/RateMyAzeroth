@@ -1,3 +1,16 @@
+Rate My Azeroth 0.5.6 (28.12.2026)
+- Behoben: ab dem 13. Daumen beim selben Ziel kamen die übrigen nie bei anderen an
+- Behoben: eine alte Freigabe durch den Admin konnte eine neue Sperre per Update aufheben
+- Behoben: ein Störer konnte sich als dein eigenes Echo ausgeben
+- Behoben: ein Störer konnte Nachrichten anderer Spieler verdrängen
+- Behoben: gefälschte Rezensionen ohne Text zählten beim Durchschnitt mit
+- Behoben: fehlgeschlagene Nachrichten galten als verschickt
+- Grenzen je Absender und für Löschmarken, damit die Datenbank klein bleibt
+- Nachfragen werden zuverlässiger beantwortet, Anmeldungen verteilen sich besser
+- Neu: Hinweis, wenn eine Rezension einem anderen deiner Charaktere gehört
+- Meldefenster sagt jetzt, dass Name und Text an Google Forms gehen
+- /rma debug zeigt fehlgeschlagene Nachrichten und empfangene Rezensionen
+
 Rate My Azeroth 0.5.5 (26.12.2026)
 - Todeserkennung doppelt gesichert, falls das Spiel den Tod nicht meldet
 - Nachfrage steht jetzt tiefer, damit "Geist freilassen" sie nicht verdeckt

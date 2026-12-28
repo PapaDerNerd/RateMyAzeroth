@@ -13,15 +13,22 @@ local PREFIX, CHANNEL = "RateMyAzeroth2", "RateMyAzeroth"
 local MAX_LEN, SHARDS = 240, 3
 local MAX_PER_KEY, MAX_OTHERS, MAX_VOTES, MAX_PARTIAL = 60, 3000, 20000, 50
 local ENOUGH_REVIEWS, ENOUGH_VOTES = 15, 40
-local TOMB_DAYS = 30
+local TOMB_DAYS, MAX_TOMB = 30, 5000
+-- Höchstens so viel nimmt das Addon von einem einzelnen Absender an
+local PER_SENDER = { R = 500, V = 2000, D = 300 }
 
-local S = { peers = 0, shard = 1, blocked = false, sent = 0, got = 0, dropped = 0, logged = true, others = 0, votes = 0 }
+local S = { peers = 0, shard = 1, blocked = false, sent = 0, failed = 0, got = 0, reviews = 0, dropped = 0, logged = true, others = 0, votes = 0, tombs = 0 }
 ns.sync = S
 
 local queue, inQueue, inflight = {}, {}, nil   -- wichtige Sachen; gleiche Einträge werden zusammengefasst
 local drip, dripAt = {}, 0                     -- Hintergrund
 local partial, partials, active, lastSent, asked, flood, answers = {}, 0, {}, {}, {}, {}, {}
-local msgId, second, secondCount = 0, 0, 0
+local msgId, second, secondCount, hellos = 0, 0, 0, 0
+local fails, pausedUntil, cleanAt = 0, 0, 0
+local owned = { R = {}, V = {}, D = {} } -- wie viel von welchem Absender gespeichert ist
+
+local function Own(kind, sender, d) owned[kind][sender] = (owned[kind][sender] or 0) + d end
+local function Full(kind, sender) return (owned[kind][sender] or 0) >= PER_SENDER[kind] end
 
 local function On() return ns.db and ns.db.options.sync end
 local function Mine(r) return r and r.a == ns.Char() end
@@ -36,7 +43,7 @@ local function Repeat() return Active() < 20 and 120 or 600 end
 
 ---------------------------------------------------------------- Nachrichten bauen (erst beim Senden, immer der neueste Stand)
 local build = {}
-function build.H() return "H^" .. ns.VERSION .. "^" .. S.nonce end
+function build.H() return "H^" .. ns.VERSION .. "^" .. (S.nonce or "0") end
 function build.Q(key) return "Q^" .. key end
 function build.R(key)
     local r = ns.db.reviews[key]
@@ -53,14 +60,26 @@ function build.M(id)
     local m = ns.db.mod[id]
     return ns.IsAdmin() and m and table.concat({ "M", id, m.v, m.s, m.t }, "^") or nil
 end
--- Alle eigenen Daumen zu einem Ziel in einer Nachricht
+-- Alle eigenen Daumen zu einem Ziel, höchstens 12 pro Nachricht, neueste zuerst
 function build.V(key)
-    local out = { "V", key }
+    local l, msgs = {}, {}
     for rid, v in pairs(ns.db.myvotes) do
         local k, author = strsplit("#", rid)
-        if k == key and Mine(v) and #out < 14 then out[#out + 1] = author .. "~" .. v.v .. "~" .. v.t end
+        if k == key and Mine(v) then l[#l + 1] = { author .. "~" .. v.v .. "~" .. v.t, v.t } end
     end
-    return out[3] and table.concat(out, "^") or nil
+    table.sort(l, function(a, b) if a[2] ~= b[2] then return a[2] > b[2] end return a[1] < b[1] end)
+    for i = 1, #l, 12 do
+        local out = { "V", key }
+        for j = i, math.min(i + 11, #l) do out[#out + 1] = l[j][1] end
+        msgs[#msgs + 1] = table.concat(out, "^")
+    end
+    return msgs[1] and msgs or nil
+end
+-- Ein einzelner, gerade geänderter Daumen
+function build.W(rid)
+    local v = ns.db.myvotes[rid]
+    local key, author = strsplit("#", rid)
+    return Mine(v) and ("V^" .. key .. "^" .. author .. "~" .. v.v .. "~" .. v.t) or nil
 end
 
 local function Split(msg)
@@ -85,7 +104,7 @@ local function Push(id, front)
 end
 
 function ns.SendReview(key) Push("R" .. key) end
-function ns.SendVote(rid) Push("V" .. (strsplit("#", rid))) end
+function ns.SendVote(rid) Push("W" .. rid) end
 function ns.SendMod(id) Push("M" .. id, true) end
 function ns.SendDelete(key) Push("D" .. key) end
 
@@ -160,8 +179,17 @@ local function SendRaw(msg, logged, route)
     return Safe((f(PREFIX, msg, route[1], route[2])))
 end
 
+-- Merker aufräumen, die sonst eine lange Sitzung über wachsen würden
+local function CleanUp(now)
+    for who, f in pairs(flood) do if now - f.t > 60 then flood[who] = nil end end
+    for key, t in pairs(asked) do if now - t > 300 then asked[key] = nil end end
+    for id, t in pairs(lastSent) do if now - t > 600 then lastSent[id] = nil end end
+end
+
 local function Pump()
     if not On() or not S.helloAt then return end
+    if GetTime() >= cleanAt then cleanAt = GetTime() + 120; CleanUp(GetTime()) end
+    if GetTime() < pausedUntil then return end
     -- Kommt nur bei der protokollierten Variante kein Echo zurück, auf die normale umstellen
     if S.loggedAt and not S.loggedEcho and S.echo and S.logged and GetTime() - S.loggedAt > 15 then
         S.logged = false
@@ -175,15 +203,32 @@ local function Pump()
         if not id then return end
         local msg, logged = build[id:sub(1, 1)](id:sub(2))
         if not msg then return end
-        inflight = { id = id, parts = Split(msg), n = 1, logged = logged }
+        local parts = {}
+        for _, m in ipairs(type(msg) == "table" and msg or { msg }) do
+            for _, p in ipairs(Split(m)) do parts[#parts + 1] = p end
+        end
+        inflight = { id = id, parts = parts, n = 1, logged = logged }
     end
     -- Geteilte Nachrichten gehen immer am Stück raus
     for i = inflight.route or 1, #routes do
         local res = SendRaw(inflight.parts[inflight.n], inflight.logged, routes[i])
         S.result = res
         if res == 3 or res == 8 or res == 11 then inflight.route = i return end -- gedrosselt/gesperrt: gleich nochmal
+        if res ~= false and (type(res) ~= "number" or res == 0) then inflight.ok = true end
     end
+    if not inflight.ok then
+        -- Echter Fehler: gilt nicht als verschickt. Später nochmal, mit wachsender Pause;
+        -- nach drei Versuchen am Stück übernimmt der normale Hintergrundversand.
+        S.failed, S.failCode = S.failed + 1, S.result
+        fails = fails + 1
+        pausedUntil = GetTime() + math.min(120, 5 * fails)
+        if inflight.id == "H" or fails < 3 then Push(inflight.id, true) end
+        inflight = nil
+        return
+    end
+    fails = 0
     S.sent = S.sent + 1
+    inflight.ok = nil
     inflight.route = nil
     inflight.n = inflight.n + 1
     if inflight.n > #inflight.parts then
@@ -218,7 +263,15 @@ function ns.Prune()
         end
     end
     S.others = #all
-    for id, v in pairs(db.tomb) do if now - v > TOMB_DAYS * 86400 then db.tomb[id] = nil end end
+    local tombs = {}
+    for id, v in pairs(db.tomb) do
+        if now - v > TOMB_DAYS * 86400 then db.tomb[id] = nil else tombs[#tombs + 1] = { id, v } end
+    end
+    if #tombs > MAX_TOMB then
+        table.sort(tombs, function(a, b) return a[2] > b[2] end)
+        for i = #tombs, math.floor(MAX_TOMB * 0.9) + 1, -1 do db.tomb[tombs[i][1]] = nil; tombs[i] = nil end
+    end
+    S.tombs = #tombs
     for key, g in pairs(db.gone) do if now - g.v > TOMB_DAYS * 86400 then db.gone[key] = nil end end
     for _, l in pairs(db.votes) do for _ in pairs(l) do n = n + 1 end end
     if n > MAX_VOTES then
@@ -232,6 +285,11 @@ function ns.Prune()
         n = math.floor(MAX_VOTES * 0.9)
     end
     S.votes = n
+    -- Anteile der einzelnen Absender neu zählen
+    owned.R, owned.V, owned.D = {}, {}, {}
+    for _, list in pairs(db.others) do for who in pairs(list) do Own("R", who, 1) end end
+    for _, l in pairs(db.votes) do for who in pairs(l) do Own("V", who, 1) end end
+    for id in pairs(db.tomb) do Own("D", (id:match("#(.*)$")) or "", 1) end
 end
 
 ---------------------------------------------------------------- Empfangen
@@ -241,8 +299,9 @@ local function Fresh(id) return lastSent[id] and GetTime() - lastSent[id] < Repe
 local function PushMods(match)
     if not ns.IsAdmin() then return end
     local l, pause = {}, math.min(600, math.max(30, Active()))
-    for id, m in pairs(ns.db.mod) do if (not match or id:find(match, 1, true)) and not (lastSent["M" .. id] and GetTime() - lastSent["M" .. id] < pause) then l[#l + 1] = { id, m.t } end end
-    table.sort(l, function(a, b) return a[2] > b[2] end)
+    for id, m in pairs(ns.db.mod) do if (not match or id:find(match, 1, true)) and not (lastSent["M" .. id] and GetTime() - lastSent["M" .. id] < pause) then l[#l + 1] = { id, m.t, id:sub(1, 1) == "A" and m.s == 1 } end end
+    -- Gesperrte Verfasser zuerst, dann die neuesten
+    table.sort(l, function(a, b) if a[3] ~= b[3] then return a[3] end return a[2] > b[2] end)
     for i = 1, math.min(10, #l) do Push("M" .. l[i][1]) end
 end
 function handle.H() C_Timer.After(2 + math.random() * 8, function() PushMods() end) end
@@ -265,14 +324,22 @@ function handle.Q(_, key)
     key = Key(key)
     if not key then return end
     asked[key] = GetTime() -- die Antworten hören alle mit
-    answers[key] = { R = 0, V = 0 }
-    local a = answers[key]
+    if answers[key] then return end -- zu diesem Ziel läuft schon eine Antwort
+    local a = { R = 0, V = 0, seen = {} }
+    answers[key] = a
     C_Timer.After(1 + math.random() * math.min(20, 4 + Active() * 0.1), function()
+        answers[key] = nil
         PushMods("~" .. key .. "~")
         if ns.db.gone[key] and not Fresh("D" .. key) then Push("D" .. key) end
         if ns.db.reviews[key] and a.R < ENOUGH_REVIEWS and not Fresh("R" .. key) then Push("R" .. key) end
         if a.V < ENOUGH_VOTES and not Fresh("V" .. key) and build.V(key) then Push("V" .. key) end
     end)
+end
+
+-- Jeder Absender zählt je Nachfrage nur einmal
+local function Count(key, kind, sender)
+    local a = answers[key]
+    if a and not a.seen[kind .. sender] then a.seen[kind .. sender] = true; a[kind] = a[kind] + 1 end
 end
 
 function handle.R(sender, key, v, s, c, p, r, z, n, x)
@@ -283,12 +350,17 @@ function handle.R(sender, key, v, s, c, p, r, z, n, x)
     if not a then return end
     n = ns.Cut(ns.Filter(n), 60)
     if n == "" then return end
-    if answers[key] then answers[key].R = answers[key].R + 1 end
+    x = ns.Cut(ns.Filter(x), 400)
+    p = { tonumber(a), tonumber(b), tonumber(d) }
+    -- Unbekannte Bausteine (neuere Version) sind erlaubt, ganz ohne lesbaren Text aber nicht
+    if x == "" and ns.Compose(c, p) == "" then return end
     if (ns.db.tomb[key .. "#" .. sender] or 0) >= v then return end
     local list = ns.db.others[key] or {}
     if list[sender] then
+        if list[sender].v == v then Count(key, "R", sender) end
         if list[sender].v >= v then return end
     else
+        if Full("R", sender) then return end
         local count, oldest = 0, nil
         for who, e in pairs(list) do
             count = count + 1
@@ -297,13 +369,16 @@ function handle.R(sender, key, v, s, c, p, r, z, n, x)
         if count >= MAX_PER_KEY then
             if list[oldest].v >= v then return end
             list[oldest] = nil
+            Own("R", oldest, -1)
             S.others = S.others - 1
         end
+        Own("R", sender, 1)
         S.others = S.others + 1
     end
-    x = ns.Filter(x)
-    list[sender] = { v = v, t = v, s = s, c = c, p = { tonumber(a), tonumber(b), tonumber(d) }, r = r, z = z > 0 and z or nil,
-        n = n, x = x ~= "" and ns.Cut(x, 400) or nil, a = sender }
+    Count(key, "R", sender)
+    S.reviews = S.reviews + 1
+    list[sender] = { v = v, t = v, s = s, c = c, p = p, r = r, z = z > 0 and z or nil,
+        n = n, x = x ~= "" and x or nil, a = sender }
     ns.db.others[key] = list
     if S.others > MAX_OTHERS then ns.Prune() end
     return true
@@ -312,7 +387,7 @@ end
 function handle.V(sender, key, ...)
     key = Key(key)
     if not key then return end
-    if answers[key] then answers[key].V = answers[key].V + 1 end
+    Count(key, "V", sender)
     local changed
     for i = 1, math.min(12, select("#", ...)) do
         local author, v, rev = strsplit("~", (select(i, ...)))
@@ -321,8 +396,8 @@ function handle.V(sender, key, ...)
             local rid = key .. "#" .. author
             local l = ns.db.votes[rid] or {}
             local new = Pack(v, rev)
-            if not l[sender] or math.floor(l[sender] / 4) < rev then
-                if not l[sender] then S.votes = S.votes + 1 end
+            if l[sender] and math.floor(l[sender] / 4) < rev or not l[sender] and not Full("V", sender) then
+                if not l[sender] then S.votes = S.votes + 1; Own("V", sender, 1) end
                 l[sender] = new
                 ns.db.votes[rid] = l
                 changed = true
@@ -340,13 +415,21 @@ function handle.D(sender, key, v)
     if (ns.db.tomb[id] or 0) >= v then return end
     local list = ns.db.others[key]
     if list and list[sender] and list[sender].v > v then return end
+    local known = list and list[sender]
+    if not ns.db.tomb[id] then
+        if not known and Full("D", sender) then return end
+        Own("D", sender, 1)
+        S.tombs = S.tombs + 1
+    end
     ns.db.tomb[id] = v
-    if list and list[sender] then
+    if known then
         list[sender] = nil
+        Own("R", sender, -1)
         S.others = S.others - 1
         if not next(list) then ns.db.others[key] = nil end
-        return true
     end
+    if S.tombs > MAX_TOMB then ns.Prune() end
+    return known ~= nil
 end
 
 local function Drop() S.dropped = S.dropped + 1 end
@@ -384,6 +467,7 @@ local function Receive(event, prefix, msg, dist, sender)
     if sender == "" or #sender > 60 or sender:find("[#~]") then return end
     -- Eigenes Echo an der Zufallszahl der Anmeldung erkennen; daraus folgt der volle Name
     if S.nonce and msg:match("^H%^[^%^]*%^(%d+)$") == S.nonce then
+        S.nonce = nil -- gilt nur einmal, sonst könnte sie jemand wiederholen
         S.me = sender
         ns.db.full[ns.Char()] = sender
     end
@@ -398,9 +482,21 @@ local function Receive(event, prefix, msg, dist, sender)
     local f = flood[sender]
     if not f or now - f.t > 60 then f = { t = now, n = 0 }; flood[sender] = f end
     f.n = f.n + 1
-    if now - second >= 1 then second, secondCount = now, 0 end
+    if f.n > 60 then return Drop() end -- verbraucht nichts vom gemeinsamen Kontingent
+    if now - second >= 1 then second, secondCount, hellos = now, 0, 0 end
+    local first = msg:sub(1, 2)
+    if first == "H^" then
+        hellos = hellos + 1
+        if hellos > 20 then -- viele Anmeldungen dürfen den Rest nicht verdrängen: nur mitzählen
+            if not active[sender] then S.peers = S.peers + 1 end
+            active[sender] = now
+            return
+        end
+    end
     secondCount = secondCount + 1
-    if f.n > 60 or secondCount > 60 then return Drop() end
+    -- Kleine Reserve für Admin-Entscheidungen und Löschungen
+    local reserve = first == "D^" or (first == "M^" and ns.IsAdminName(sender))
+    if secondCount > (reserve and 80 or 60) then return Drop() end
     S.got, S.lastGot, S.lastFrom = S.got + 1, now, sender
     if not active[sender] then S.peers = S.peers + 1 end
     active[sender] = now
@@ -457,7 +553,8 @@ function ns.SyncStart()
     end)
     C_Timer.NewTicker(1.3, Pump)
     -- Erst nach den Standardkanälen beitreten, sonst verschieben sich /1 und /2
-    C_Timer.After(12, Join)
+    -- und nicht alle im selben Moment
+    C_Timer.After(12 + math.random() * 12, Join)
 end
 
 function ns.SyncStatus()
@@ -487,8 +584,10 @@ function ns.SyncDebug()
         { "Protokolliert / logged", (S.logged and "an / on" or "aus / off") .. (S.loggedEcho and ", Echo ok" or "") },
         { "Aktive Nutzer / active users", Active() },
         { "Gesendet / sent", S.sent },
-        { "Letzter Code / last result", tostring(S.result or "-") },
+        { "Fehlgeschlagen / failed", S.failed .. (S.failCode ~= nil and "  (Code " .. tostring(S.failCode) .. ")" or "") },
+        { "Letzter Code / last result", tostring(S.result == nil and "-" or S.result) },
         { "Empfangen / received", S.got },
+        { "Davon Rezensionen / reviews", S.reviews },
         { "Verworfen / dropped", S.dropped },
         { "Warteschlange / queue", #queue + (inflight and 1 or 0) },
         { "Fremde Rezensionen / reviews", S.others },

@@ -9,7 +9,10 @@ local EUROPE = 3
 ns.ADMINS = { ["pleasehold theline"] = EUROPE } -- klein geschrieben = Region
 
 -- Sperrliste, die mit jedem Update mitkommt. Schlüssel wie im Meldecode:
--- Rezension: ["F3~N:448~Vorname Nachname"] = Stand     Verfasser: ["F3~Vorname Nachname"] = true
+-- Rezension: ["F3~N:448~Vorname Nachname"] = { v = Stand, t = Zeitpunkt }
+-- Verfasser: ["F3~Vorname Nachname"] = Zeitpunkt der Sperre
+-- Der Zeitpunkt steht am Ende jedes Eintrags beim Kopieren der Sperrliste. Gibt es dazu auch eine
+-- gespeicherte Admin-Entscheidung, gilt die neuere von beiden.
 ns.BANNED_REVIEWS = {}
 ns.BANNED_AUTHORS = {}
 
@@ -47,16 +50,18 @@ function ns.IsAdmin() return ns.IsAdminName(ns.sync.me or ns.FullName(ns.Char())
 
 function ns.AuthorBanned(author)
     local m = ns.db.mod["A~" .. author]
-    if m then return m.s == 1 end
-    return ns.BANNED_AUTHORS[ns.World() .. "~" .. author] == true
+    local banned = ns.BANNED_AUTHORS[ns.World() .. "~" .. author]
+    if m and (not banned or m.t >= banned) then return m.s == 1 end
+    return banned ~= nil
 end
 
 -- Vom Admin entfernt? Eine später geänderte Fassung (höherer Stand) zählt als neu.
 function ns.ReviewRemoved(key, author, rev)
     if ns.AuthorBanned(author) then return true end
     local m = ns.db.mod["R~" .. key .. "~" .. author]
-    if m then return m.s == 1 and rev <= m.v end
-    return rev <= (ns.BANNED_REVIEWS[ns.World() .. "~" .. key .. "~" .. author] or 0)
+    local banned = ns.BANNED_REVIEWS[ns.World() .. "~" .. key .. "~" .. author]
+    if m and (not banned or m.t >= banned.t) then return m.s == 1 and rev <= m.v end
+    return banned ~= nil and rev <= banned.v
 end
 
 -- Alles, was eine fremde Rezension unsichtbar macht (außer Daumen)

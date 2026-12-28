@@ -1,14 +1,14 @@
 -- Rate My Azeroth - Grundlagen: Sprache, Datenbank, Hilfsfunktionen
 local ADDON, ns = ...
 
-ns.VERSION = "0.5.5"
+ns.VERSION = "0.5.6"
 ns.MEDIA = "Interface\\AddOns\\RateMyAzeroth\\Media\\"
 
 local de = {
     TOP = "Top", ALL_ZONES = "Ganz Azeroth", ZONE = "Gebiet: %s", PICK_ZONE = "Wähle ein Gebiet:", OTHER_ZONE = "Ohne Gebiet",
     NO_TOP = "Hier hat noch niemand etwas bewertet.", BY = "von %s", MORE = "Mehr ...", HIDE_PLAYER = "Diesen Spieler ausblenden",
     CARD = "Als Bildkarte zeigen", REPORT = "Melden", REPORT_WHY = "Warum möchtest du diese Rezension melden?",
-    REPORT_COPY = "Link kopieren und absenden", REPORT_HOW = "Drücke Strg+C, füge den Link in deinen Browser ein und klicke dort auf Senden. Du brauchst kein Konto.",
+    REPORT_COPY = "Link kopieren und absenden", REPORT_HOW = "Drücke Strg+C, füge den Link in deinen Browser ein und klicke dort auf Senden. Du brauchst kein Konto. Dabei gehen der Name des Verfassers und sein Text an Google Forms.",
     REPORT_KEYS = "Drücke Strg+C zum Kopieren.", REPORT_DONE = "Fertig, Rezension ausblenden", REPORT_THANKS = "Danke! Diese Rezension siehst du jetzt nicht mehr.",
     REMOVED = "Vom Admin entfernt", SLOGAN_foe = "Du bist gestorben. Jetzt hinterlasse eine Rezension.", SLOGAN_npc = "Azeroth hat jetzt Kundenservice. Leider.", SLOGAN_zone = "Schöne Gegend. Zu viele Wölfe.",
     SCREENSHOT = "Screenshot", CLOSE = "Schließen", HIDE_NAME = "Name verbergen", SHOW_NAME = "Name zeigen",
@@ -51,14 +51,15 @@ local de = {
     LEVELS = { "Tourist", "Gelegenheitsnörgler", "Stammgast", "Restaurantkritiker", "Schrecken der Gastwirte", "Sternemacher von Azeroth" },
     LEVELUP = "Neue Stufe: %s!",
     CHAT = "%s: %d von 5 Sternen. %s", NOT_NPC = "Spieler und Begleiter kann man nicht bewerten.",
-    RESET = "Fensterpositionen zurückgesetzt.", NO_ZONE = "Dieses Gebiet kann hier nicht bestimmt werden.",
+    RESET = "Fensterpositionen zurückgesetzt.", ALT_NOTE = "Diese Rezension gehört deinem Charakter %s. Andere sehen die Änderung erst, wenn du wieder mit ihm spielst.",
+    NO_ZONE = "Dieses Gebiet kann hier nicht bestimmt werden.",
     LOADED = "geladen. Öffnen mit /rma", DEC = ",",
 }
 local en = {
     TOP = "Top", ALL_ZONES = "All of Azeroth", ZONE = "Zone: %s", PICK_ZONE = "Pick a zone:", OTHER_ZONE = "No zone",
     NO_TOP = "Nobody has rated anything here yet.", BY = "by %s", MORE = "More ...", HIDE_PLAYER = "Hide this player",
     CARD = "Show as picture card", REPORT = "Report", REPORT_WHY = "Why do you want to report this review?",
-    REPORT_COPY = "Copy the link and submit", REPORT_HOW = "Press Ctrl+C, paste the link into your browser and press Submit there. You do not need an account.",
+    REPORT_COPY = "Copy the link and submit", REPORT_HOW = "Press Ctrl+C, paste the link into your browser and press Submit there. You do not need an account. This sends the author's name and text to Google Forms.",
     REPORT_KEYS = "Press Ctrl+C to copy.", REPORT_DONE = "Done, hide this review", REPORT_THANKS = "Thank you! You will no longer see this review.",
     REMOVED = "Removed by the admin", SLOGAN_foe = "You died. Now leave a review.", SLOGAN_npc = "Azeroth now has customer service. Sadly.", SLOGAN_zone = "Lovely area. Too many wolves.",
     SCREENSHOT = "Screenshot", CLOSE = "Close", HIDE_NAME = "Hide name", SHOW_NAME = "Show name",
@@ -101,7 +102,8 @@ local en = {
     LEVELS = { "Tourist", "Casual complainer", "Regular", "Food critic", "Terror of innkeepers", "Starmaker of Azeroth" },
     LEVELUP = "New level: %s!",
     CHAT = "%s: %d out of 5 stars. %s", NOT_NPC = "Players and pets cannot be rated.",
-    RESET = "Window positions reset.", NO_ZONE = "This zone cannot be identified here.",
+    RESET = "Window positions reset.", ALT_NOTE = "This review belongs to your character %s. Others will see the change once you play that character again.",
+    NO_ZONE = "This zone cannot be identified here.",
     LOADED = "loaded. Open with /rma", DEC = ".",
 }
 ns.lang = (GetLocale() == "deDE") and "de" or "en"
@@ -393,6 +395,11 @@ function ns.OwnerReply(r, key)
     return pool[(r.r - 1) % #pool + 1][ns.lang]
 end
 
+-- Gehört die Rezension einem anderen eigenen Charakter? Dann verschickt erst der die Änderung
+local function AltNote(owner)
+    if ns.db.options.sync and owner ~= ns.Char() then ns.Print(L.ALT_NOTE:format(ns.FullName(owner))) end
+end
+
 function ns.Save(subject, stars, phrases, free)
     local before = ns.Level(ns.CountMine())
     local key = subject.key
@@ -406,6 +413,7 @@ function ns.Save(subject, stars, phrases, free)
         n = subject.name, z = subject.z, x = free and ns.Cut(ns.Filter(free), 400) or nil, t = time(), r = math.random(1, 1000),
     }
     ns.SendReview(key)
+    AltNote(ns.db.reviews[key].a)
     local after, title = ns.Level(ns.CountMine())
     if after > before then ns.Print(L.LEVELUP:format(title)) end
 end
@@ -417,6 +425,7 @@ function ns.Delete(key)
     ns.db.reviews[key] = nil
     ns.dirty = true
     ns.SendDelete(key)
+    AltNote(r.a)
 end
 
 function ns.ShareText(key)
