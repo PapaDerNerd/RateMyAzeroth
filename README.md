@@ -24,12 +24,13 @@ Star reviews for NPCs, enemies and zones in World of Warcraft: Forever. The owne
 - Well-known NPCs reply in their own words
 - Thumbs up and down, Top page per zone, stars in the tooltip
 - Picture card with 3D model and screenshot button
-- Review of the day, and a message when your reviews get new thumbs up
+- Review of the day, and a message when your reviews get new thumbs up. Both chat messages can be turned off
+- Status line shows active reviewers and how many player reviews you have received
 - Reviews travel directly between players, no central server
 - Players can never be rated
 - English and German
 
-**Status: beta.** The exchange between players is still being tested.
+**The exchange between players is still being tested.** Please tell me what works and what does not.
 
 ## Installation
 
@@ -45,7 +46,7 @@ By hand:
 
 | Command | What it does |
 |---|---|
-| `/rma` | Opens the window |
+| `/rma` | Opens the reviews of your target, or the start page if you have no target |
 | `/rma zone` | Rates the zone you are in |
 | `/rma reset` | Resets window positions |
 | `/rma debug` | Shows whether the exchange works |
@@ -79,9 +80,12 @@ Sterne-Rezensionen für NPCs, Gegner und Gebiete in World of Warcraft: Forever. 
 - Bekannte NPCs antworten mit eigenen Sprüchen
 - Daumen hoch und runter, Top-Seite pro Gebiet, Sterne im Tooltip
 - Bildkarte mit 3D-Modell und Screenshot-Knopf
-- Rezension des Tages und Meldung bei neuen Daumen hoch
+- Rezension des Tages und Meldung bei neuen Daumen hoch, beides im Chat abschaltbar
+- Statuszeile zeigt aktive Rezensenten und wie viele Rezensionen von Spielern du bekommen hast
 - Rezensionen gehen direkt von Spieler zu Spieler, ohne zentralen Server
 - Spieler kann man nicht bewerten
+
+**Der Austausch zwischen Spielern wird noch getestet.** Sag mir gern, was klappt und was nicht.
 
 **Installation:** Am einfachsten über [CurseForge](https://www.curseforge.com/wow/addons/rate-my-azeroth). Von Hand: ZIP bei den [Releases](../../releases) herunterladen, nach `World of Warcraft/_forever_/Interface/AddOns` entpacken, Spiel neu starten und `/rma` eingeben.
 
